@@ -1,0 +1,24 @@
+# Local environment and caches
+.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+.pytest_cache/
+build/
+dist/
+.local/
+
+# Offline report generated from the notebooks
+/M3.html
+
+# Local copies of the publications cited in the review
+/literature/optimization/sources/
+
+# LaTeX build files (keep the finished review.pdf)
+*.aux
+*.log
+*.out
+*.synctex.gz
+/literature/optimization/main.pdf

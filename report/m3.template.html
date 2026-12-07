@@ -1,0 +1,110 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>M3 · Каталог временных рядов</title>
+<style>*{box-sizing:border-box}body{max-width:980px;margin:5vh auto;padding:0 24px;color:#183636;background:#f7faf8;font:16px/1.6 system-ui}h1{font-size:clamp(28px,5vw,46px);line-height:1.1}h2{margin-bottom:0}section{border-top:1px solid #bfd0cd;padding:20px 0}label{display:inline-grid;margin:0 14px 12px 0;font-weight:600}select{font:inherit;padding:5px 10px;background:white;border:1px solid #9aafaa;border-radius:4px}svg{width:100%;background:white;border-radius:8px}a{color:#065f59}table{border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:3px 20px 3px 0;border-bottom:1px solid #dfe7e4}summary{cursor:pointer}#examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}#examples button{font:inherit;text-align:left;background:white;border:1px solid #becdc7;border-radius:8px;padding:12px;cursor:pointer;color:inherit}#examples button[aria-pressed=true]{border:2px solid #14756c;background:#eef8f3;padding:11px}#examples small{display:block;color:#45605a}#analysisPanel{margin:20px 0}#analysisPanel article{background:#fff;padding:1px 18px 16px;border:1px solid #cbd9d1;border-radius:8px;margin:12px 0}#analysisPanel h3{margin-bottom:4px}#analysisPanel select{max-width:100%}input[type=range]{width:min(360px,100%)}.stlbtn{font:inherit;padding:.45em .8em;border:1px solid #13716b;border-radius:5px;color:#075e56;background:white;cursor:pointer}
+#analysisPanel figure{margin:12px 0}#analysisPanel img{width:100%;height:auto;display:block}.table-scroll{overflow-x:auto}.table-scroll th,.table-scroll td{white-space:nowrap}.table-scroll td{text-align:right}#analysisPanel h4{margin-bottom:4px}.equations{display:grid;gap:12px;padding:14px 18px;background:#f4f8f6;border-radius:8px}.equations dt{font-size:.85rem;color:#43645a}.equations dd{margin:5px 0 0;overflow-x:auto;padding:3px 0}#analysisPanel .equations img{height:1.55rem;width:auto;max-width:none}#analysisPanel .equations div:nth-child(2) img{height:2.55rem}</style>
+<h1>M3 · Каталог временных рядов</h1><p>3 003 ряда · 236 210 наблюдений · <a href="m3_data.json" download>Скачать полный JSON</a></p>
+<section><label>Частота<select id="freq"><option value="">Все частоты</option><option value="YEARLY">Годовые</option><option value="QUARTERLY">Квартальные</option><option value="MONTHLY">Месячные</option><option value="Daily">Дневные (Finance)</option><option value="Weekly">Недельные (Finance)</option><option value="OTHER">Прочие</option></select></label><label>Категория<select id="cat"><option value="">Все категории</option></select></label><label>Ряд<select id="series"></select></label><span id="count"></span></section><section>
+<h2 id="heading"></h2><p id="meta"></p><svg id="chart" viewBox="0 0 940 270" role="img" aria-label="Значение ряда по номеру наблюдения"></svg>
+<p><b style="color:#13716b">━ История</b>　<b style="color:#ae5422">━ Конкурсный тест</b>　·　По горизонтали — номер наблюдения.</p>
+<details id="notes"><summary id="noteLabel">Идеи для анализа</summary><textarea id="note" aria-labelledby="noteLabel" rows="4" style="width:100%;font:inherit"></textarea><small id="noteStatus"></small></details><details><summary>Посмотреть значения</summary><table><thead><tr><th>Шаг</th><th>Значение</th><th>Выборка</th></tr></thead><tbody id="rows"></tbody></table></details></section><section><h2>Пять финансовых рядов</h2><p>Выберите ряд, чтобы посмотреть метрики и прогноз.</p><div id="examples"></div><div id="detail" hidden><h3 id="analysisTitle"></h3><div id="analysisPanel"></div></div></section>
+<footer>Данные соревнования M3 · <a href="https://github.com/openforecast-org/fcompdata/blob/main/src/fcompdata/data/m3_data.json">Источник выгрузки</a> · <a href="https://forecasters.org/resources/time-series-data/m3-competition/">Страница организаторов</a></footer>
+<script type="application/json" id="data">__CATALOG_DATA__</script>
+<script>
+const db=JSON.parse(document.getElementById('data').textContent), el=id=>document.getElementById(id);
+for(const category of [...new Set(Object.values(db).map(r=>r.type[0]))].sort()) el('cat').add(new Option(category,category));
+function matchesFrequency(r){
+ const f=el('freq').value;
+ if(f==='Daily'||f==='Weekly')return r.type[0]==='FINANCE' && r.period[0]==='OTHER' && r.description[0].startsWith(f+' ');
+ return !f || r.period[0]===f;
+}
+function filter(){
+ const ids=Object.keys(db).filter(id=>matchesFrequency(db[id])&&(!el('cat').value||db[id].type[0]===el('cat').value));
+ el('series').replaceChildren(...ids.map(id=>new Option(id,id)));el('count').textContent='Найдено: '+ids.length;draw();
+}
+function draw(){
+ const id=el('series').value,r=db[id];el('chart').replaceChildren();el('rows').replaceChildren();el('meta').textContent='';
+ el('heading').textContent=r?id+' · '+r.description.join(' '):'Рядов с таким сочетанием нет';
+ updateSelection(null);
+ document.getElementById('notes').hidden=!r;
+ if(r){
+  const area=el('note'),key='m3.notes.'+id;el('noteLabel').textContent='Идеи для '+id;
+  try {area.value=localStorage.getItem(key)||'';el('noteStatus').textContent='Записи хранятся в этом браузере.'} catch {area.value='';el('noteStatus').textContent='Хранилище браузера недоступно.'}
+  area.oninput=()=>{try{localStorage.setItem(key,area.value);el('noteStatus').textContent='Сохранено в этом браузере.'}catch{el('noteStatus').textContent='Сохранить запись не удалось.'}};
+ }
+ if(!r)return;
+ const v=r.x.concat(r.xx),n=r.x.length,lo=Math.min(...v),hi=Math.max(...v),x=i=>85+835*i/(v.length-1),y=t=>225-197*(t-lo)/(hi-lo||1);
+ el('meta').textContent=(models[id]?.grain || r.period[0])+' / '+r.type[0]+' · История: '+n+' · Тест: '+r.xx.length;
+ const line=(start,end,color)=>'<polyline fill="none" stroke="'+color+'" stroke-width="2.5" points="'+v.slice(start,end).map((t,j)=>x(start+j)+','+y(t)).join(' ')+'"/>';
+ el('chart').innerHTML='<path d="M85 22V225H920" fill="none" stroke="#bccbc6"/><g fill="#365450" font-size="15"><text x="5" y="33">'+hi+'</text><text x="5" y="229">'+lo+'</text><text x="85" y="250">1</text><text x="920" y="250" text-anchor="end">'+v.length+'</text></g>'+line(0,n,'#13716b')+line(n-1,v.length,'#ae5422');
+ el('rows').innerHTML=v.map((t,i)=>'<tr><td>'+(i+1)+'</td><td>'+t+'</td><td>'+(i<n?'История':'Тест')+'</td></tr>').join('');
+}
+const models=__NOTEBOOK_RESULTS__;
+function spark(values,start,end,color) {
+ const range=Math.max(...values)-Math.min(...values)||1;
+ const coords=values.slice(start,end).map((v,j)=>((start+j)*140/(values.length-1)).toFixed(1)+','+(42-38*(v-Math.min(...values))/range).toFixed(1));
+ return '<polyline fill="none" stroke="'+color+'" stroke-width="2" points="'+coords.join(' ')+'"/>';
+}
+for(const id of ["N2847", "N2854", "N2612", "N1273", "N0379"]){
+ const m=models[id];
+ const r=db[id], all=r.x.concat(r.xx),button=document.createElement('button');
+ button.dataset.id=id;button.innerHTML='<strong>'+m.grain+'</strong><svg aria-hidden="true" viewBox="-2 0 145 48">'+spark(all,0,r.n[0],'#13716b')+spark(all,r.n[0]-1,all.length,'#ae5422')+'</svg><small>'+id+' · '+m.title+'</small>';
+ button.onclick=()=>{selectExample(id);el('detail').scrollIntoView({block:'start'});};el('examples').append(button);
+}
+function selectExample(id){
+ const r=db[id];el('freq').value=r.period[0]==='OTHER' && r.type[0]==='FINANCE'?r.description[0].split(' ')[0]:r.period[0];el('cat').value=r.type[0];filter();el('series').value=id;draw();updateSelection(id);
+}
+function updateSelection(id){
+ const m=models[id],panel=el('analysisPanel');
+ document.querySelectorAll('#examples button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===id)));
+ panel.replaceChildren();
+ el('detail').hidden=!m;
+ if(!m)return;
+ el('analysisTitle').textContent=m.grain+' ряд · '+id+' · '+m.title;
+ const columns=['MAE','MSE','RMSE','MAPE','R2'];
+ const format=(value,key)=>value===null?'—':value.toLocaleString('ru-RU',{maximumFractionDigits:key==='R2'?3:2});
+ function metricTable(title, scores){
+   const rows=Object.entries(scores).map(([name,result])=>
+     '<tr><th scope="row">'+name+'</th>'+columns.map(k=>'<td>'+format(result[k],k)+'</td>').join('')+'</tr>').join('');
+   return '<h4>'+title+'</h4><div class="table-scroll"><table><thead><tr><th>Модель</th><th>MAE</th><th>MSE</th><th>RMSE</th><th>MAPE, %</th><th>R²</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+ }
+ function table(split){
+   return metricTable(split,Object.fromEntries(Object.entries(m.scores).map(([name,s])=>[name,s[split]])));
+ }
+ const formulas='<h4>Формулы модели</h4><p>Для наблюдения <i>t</i> используем <i>u = t − 1</i>. Коэффициенты округлены до четырёх знаков.</p><dl class="equations">'+
+   m.equations.map(eq=>'<div><dt>'+eq.label+'</dt><dd><img alt="'+eq.tex+'" src="data:image/svg+xml;base64,'+eq.svg+'"></dd></div>').join('')+'</dl>';
+ const figure=(i,alt)=>'<figure><img loading="lazy" alt="'+alt+'" src="data:image/png;base64,'+m.figures[i]+'"></figure>';
+ panel.innerHTML='<article><p>Линейный тренд и ряд Фурье. Число гармоник — '+m.harmonics+', период — '+m.period+' наблюдений.</p>'+
+   table('Тест')+table('Обучение')+
+   '<small>Тест прогнозируется из конца истории. На обучении для регрессий оценено приближение, для последнего значения — прогноз на один шаг со второй точки.</small>'+
+   '<h3>Линейный тренд</h3><p>Одна регрессия оценена по всей истории. Слева — её приближение, справа — прогноз всех будущих точек с теми же коэффициентами.</p>'+figure(0,'Исходный ряд, приближение на истории и прогноз на тесте')+
+   '<details><summary>Компоненты и распределение остатков</summary>'+formulas+figure(1,'Тренд, гармоника и остаток')+figure(2,'Гистограмма и Q–Q график остатков')+'</details>'+
+   '<p><a href="notebooks/'+id+'.ipynb" download>Скачать ноутбук</a></p></article>';
+ const b=m.boost;
+ const origin=db[id].x.length, start=origin-b.n_train+1;
+ const f=v=>format(v,'MAE');
+ const correction=b.hybrid[0]-b.baseline[0];
+ const [last,mean,change]=b.first_features;
+ panel.insertAdjacentHTML('beforeend','<article><h3>Тренд + Фурье с поправкой бустинга</h3>'+
+   '<p>Обе карточки используют одну регрессию, оценённую по всей обучающей истории. Третья линия добавляет к её значениям поправку бустинга.</p>'+
+   metricTable('Валидация · '+b.n_validation+' наблюдений',b.validation.levels)+
+   metricTable('Обучение · '+b.n_train+' примеров',b.training.levels)+
+   '<small>В таблице обучения обе модели оценены по одним точкам начиная с четвёртой. На валидации факты используются только для оценки готового прогноза.</small>'+
+   '<p>Базовая линия начинается с первой точки. Для поправки нужны три предыдущих наблюдения, поэтому третья линия начинается с точки '+start+'. Валидация начинается с точки '+(origin+1)+'.</p>'+
+   figure(3,'Факт, базовый прогноз и прогноз с поправкой бустинга')+
+   '<details><summary>Как предсказывается остаток</summary><h4>Признаки перед прогнозом</h4>'+
+   '<p>Для обучающей точки i обозначим через rᵢ разность факта и значения фиксированной базы. Для прогноза следующей точки исходные признаки заканчиваются на i. На будущих шагах пополняем историю собственными прогнозами уровня и остатка.</p>'+
+   '<dl><dt><strong>Последний остаток · rₜ</strong></dt><dd>На сколько единиц последний факт выше или ниже сглаженной линии.</dd>'+
+   '<dt><strong>Средний остаток · (rₜ₋₂ + rₜ₋₁ + rₜ) / 3</strong></dt><dd>Отклонение за три точки. Если оно сохраняет знак, база может систематически отставать от уровня ряда.</dd>'+
+   '<dt><strong>Последнее изменение · yₜ − yₜ₋₁</strong></dt><dd>Направление и величина последнего движения самого ряда.</dd></dl>'+
+   '<h4>Как обучаются деревья</h4><p>Для каждого исторического момента t цель — следующий факт минус значение фиксированной базы в следующей точке. На этих примерах обучаем отдельный для ряда GradientBoostingRegressor из scikit-learn с квадратичной потерей. Начальная поправка равна средней целевой ошибке. Затем каждое из 30 деревьев делает одно разбиение по одному признаку и приближает оставшуюся ошибку. В листе минимум два примера. Каждое дерево добавляет 0,05 своего ответа к поправке. На первом шаге используем последние три обучающих остатка, затем добавляем предсказанные поправки. Коэффициенты базы и деревья зафиксированы.</p>'+
+   '<h4>Пример · первый прогноз валидации</h4><p>После точки '+origin+' последний остаток равен '+f(last)+', средний за три точки — '+f(mean)+', последнее изменение — '+f(change)+'. Для точки '+(origin+1)+' база даёт '+f(b.baseline[0])+', поправка — '+f(correction)+', итог — '+f(b.hybrid[0])+'.</p>'+
+   metricTable('Ошибки поправки · валидация',b.validation.residuals)+metricTable('Ошибки поправки · обучение',b.training.residuals)+
+   '<small>MAE и RMSE поправки совпадают с ошибками итогового уровня. Для MAPE и R² здесь используются фактические ошибки базы; около нуля процентная ошибка чувствительна к знаменателю.</small>'+
+   figure(4,'Ошибка базового прогноза и предсказанная поправка на валидации')+'</details></article>');
+
+}
+
+el('freq').onchange=el('cat').onchange=filter;el('series').onchange=draw;
+const initial=location.hash.slice(1);
+if(db[initial])selectExample(initial);
+else {filter();el('series').value='N2612';draw();}
+</script></html>

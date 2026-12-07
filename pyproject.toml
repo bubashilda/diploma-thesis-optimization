@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "diploma-tsa"
+version = "0.1.0"
+description = "Time series forecasting with a Fourier baseline and gradient boosting on residuals"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scikit-learn>=1.4"]
+
+[project.optional-dependencies]
+notebooks = ["matplotlib", "scipy", "jupyterlab", "nbclient", "nbformat", "ipykernel"]
+
+[tool.setuptools]
+packages = ["tsa", "adapters"]
